@@ -1,0 +1,338 @@
+% Assignment 4 report template.
+% Compiler: pdfLaTeX.
+% Put screenshots in figures/, using the names printed in the red boxes.
+% Final compile: change \draftreporttrue to \draftreportfalse below.
+% A missing image still prints a red box after that switch.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{etoolbox}
+\usepackage[hidelinks]{hyperref}
+
+\newif\ifdraftreport
+\draftreporttrue
+
+\captionsetup{font=small,skip=8pt,hypcap=false}
+\hypersetup{pdftitle={Assignment 4: Make the network find its way}}
+
+\newcommand{\blank}[1]{\textcolor{red!65!black}{[#1]}}
+
+\newcommand{\labnote}[1]{%
+  \ifdraftreport
+    \par\smallskip
+    {\small\sffamily\color{black!65}\noindent #1\par}%
+    \smallskip
+  \fi
+}
+
+\newcommand{\missingitems}{}
+\newif\ifanymissing
+\newcommand{\expectfig}[1]{%
+  \IfFileExists{#1}{}{%
+    \anymissingtrue
+    \gappto\missingitems{\item \texttt{#1}}%
+  }%
+}
+
+% #1 path without extension, #2 caption.
+% If <name>-b.png exists, it is appended for a table that did not fit.
+\newcommand{\figslot}[2]{%
+  \begin{center}
+    \IfFileExists{#1.png}{%
+      \includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{#1.png}%
+    }{%
+      \fcolorbox{red!65!black}{red!6}{%
+        \parbox[c][3.4cm][c]{0.9\linewidth}{\centering
+          Missing screenshot\\[0.55em]
+          \texttt{#1.png}}}%
+    }%
+    \captionof{figure}{#2}
+  \end{center}
+  \IfFileExists{#1-b.png}{%
+    \begin{center}
+      \includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{#1-b.png}%
+      \captionof{figure}{#2, continued.}
+    \end{center}
+  }{}%
+}
+
+\newcommand{\qtext}[1]{%
+  \par\medskip
+  \noindent #1\par
+  \smallskip
+}
+
+\newcommand{\prompt}[1]{%
+  \qtext{#1}%
+  \noindent\textcolor{red!65!black}{[Write the answer here.]}\par
+}
+
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\expectfig{figures/A-ping-B.png}
+\expectfig{figures/A-ping-C.png}
+\expectfig{figures/A-ping-D.png}
+\expectfig{figures/A-tracert.png}
+\expectfig{figures/A-r1-route.png}
+\expectfig{figures/B-r1-route.png}
+\expectfig{figures/C-planA-route.png}
+\expectfig{figures/C-planA-tracert.png}
+\expectfig{figures/C-planB-route.png}
+\expectfig{figures/C-planB-tracert.png}
+\expectfig{figures/D-ospf-before-route.png}
+\expectfig{figures/D-ospf-before-ping.png}
+\expectfig{figures/D-ospf-down-route.png}
+\expectfig{figures/D-ospf-down-ping.png}
+\expectfig{figures/D-ospf-restored-route.png}
+\expectfig{figures/D-ospf-restored-ping.png}
+\expectfig{figures/D-rip-before-route.png}
+\expectfig{figures/D-rip-before-ping.png}
+\expectfig{figures/D-rip-down-route.png}
+\expectfig{figures/D-rip-down-ping.png}
+
+\begin{center}
+{\LARGE Assignment 4: Make the network find its way\par}
+\vspace{0.9em}
+\end{center}
+
+\noindent Course: \blank{course code}
+
+\vspace{0.6em}
+\noindent
+\begin{tabular}{@{}ll@{}}
+Member 1 name & \blank{name} \\
+Member 1 entry number & \blank{as on the LMS} \\
+Member 2 name & \blank{name} \\
+Member 2 entry number & \blank{as on the LMS} \\
+Packet Tracer version & \blank{exact version} \\
+\end{tabular}
+
+\labnote{Draft. Before the final compile, change \texttt{\textbackslash draftreporttrue} to \texttt{\textbackslash draftreportfalse} near the top of this file. That removes these notes. A missing image still prints a red box.}
+\labnote{The assignment PDF does not require a course line. Delete that line if you do not want it on the submitted PDF. The Packet Tracer version is the one you ran, and it has to be 8.2 or later.}
+\labnote{Red brackets are empty slots. In a sentence or table, replace the \texttt{\textbackslash blank\{...\}} command with your value. For a written answer, delete the red line and write your paragraph in its place. Each screenshot must show the command that produced it, large enough to read. If the first ping packet times out, run the ping again and shoot the replies. Shoot \texttt{tracert} only after it finishes. If a routing table does not fit in one image, save the rest as the same name with \texttt{-b} before \texttt{.png}.}
+
+\ifdraftreport
+  \ifanymissing
+    \vspace{0.4em}
+    {\small\sffamily\color{black!65}\noindent Empty figure slots. This list drops out once the files are in \texttt{figures/}.\par}
+    \begin{itemize}\small\sffamily
+      \missingitems
+    \end{itemize}
+  \fi
+\fi
+
+\section{Static routing}
+
+File: \texttt{partA\_static.pkt}.
+
+\figslot{figures/A-ping-B}{Ping from PC-A to PC-B (\texttt{ping 192.168.2.10}).}
+\figslot{figures/A-ping-C}{Ping from PC-A to PC-C (\texttt{ping 192.168.3.10}).}
+\figslot{figures/A-ping-D}{Ping from PC-A to PC-D (\texttt{ping 192.168.4.10}).}
+\figslot{figures/A-tracert}{Traceroute from PC-A to PC-D (\texttt{tracert 192.168.4.10}).}
+\figslot{figures/A-r1-route}{R1 routing table (\texttt{show ip route}).}
+
+\noindent Route to 192.168.4.0/24: \blank{code, next hop, interface, as printed in the table}
+
+\labnote{The next two lines are copied into \texttt{answers.txt}. Use the same text in both files. Addresses have no prefix length. Lists are comma-separated with no spaces. Paths look like \texttt{R1-R2-R4}. Write \texttt{yes} and \texttt{no} in lowercase.}
+
+\vspace{0.4em}
+\noindent\texttt{A\_tracert\_PCA\_PCD =} \blank{addresses in order, commas, no spaces}
+
+\noindent\texttt{A\_R1\_LAND\_nexthop =} \blank{next-hop address}
+
+\section{RIPv2}
+
+File: \texttt{partB\_rip.pkt}.
+
+\labnote{Start from a new copy of \texttt{base.pkt}. Leave \texttt{partA\_static.pkt} unchanged. Wait until the routing table stops changing, then take the screenshot.}
+
+\figslot{figures/B-r1-route}{R1 routing table (\texttt{show ip route}), with the RIP routes identified below.}
+
+\noindent RIP routes (code R): \blank{network, hop count, and next hop for each R line}
+
+\vspace{0.5em}
+\noindent\texttt{B\_R1\_LAND\_hops =} \blank{hop count}
+
+\noindent\texttt{B\_R1\_LAND\_nexthops =} \blank{next hops, commas, no spaces}
+
+\labnote{Same \texttt{answers.txt} rules as in Part A. These two lines are not a substitute for the RIP-route sentence above.}
+
+\prompt{Q4. Explain briefly how R1 learns this route without a static route being entered manually.}
+
+\section{OSPF and link costs}
+
+\labnote{Start from a new copy of \texttt{base.pkt}. Leave the Part A and Part B files unchanged. Plan B is Plan A with \texttt{ip ospf cost 10} on both ends of R1-R2 and of R2-R4.}
+
+\noindent Write paths as router names separated by hyphens, e.g.\ \texttt{R1-R3-R4}. The same form is used in Part D.
+
+\subsection{Plan A}
+
+File: \texttt{partC\_ospf\_planA.pkt}.
+
+\figslot{figures/C-planA-route}{Plan A: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/C-planA-tracert}{Plan A: traceroute from PC-A to PC-D (\texttt{tracert 192.168.4.10}).}
+
+\vspace{0.3em}
+\noindent\texttt{C\_planA\_path =} \blank{path}
+
+\noindent\texttt{C\_planA\_metric =} \blank{metric}
+
+\labnote{Same \texttt{answers.txt} rules as in Part A.}
+
+\qtext{Q6. Show how this metric is obtained from the interface costs along the path.}
+
+\noindent One row per link on the path. The last running sum is the metric in R1's table.
+
+\labnote{Delete unused rows before you submit.}
+
+\vspace{0.4em}
+\begin{tabular}{@{}clcc@{}}
+\toprule
+Hop & Link & Cost & Running sum \\
+\midrule
+1 & \blank{link} & \blank{cost} & \blank{sum} \\
+2 & \blank{link} & \blank{cost} & \blank{sum} \\
+3 & \blank{link} & \blank{cost} & \blank{sum} \\
+4 & \blank{link} & \blank{cost} & \blank{sum} \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\noindent Metric in R1's table: \blank{number}
+
+\prompt{Q7. Why is this path preferred over the path R1-R3-R4?}
+
+\subsection{Plan B}
+
+File: \texttt{partC\_ospf\_planB.pkt}.
+
+\figslot{figures/C-planB-route}{Plan B: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/C-planB-tracert}{Plan B: traceroute from PC-A to PC-D (\texttt{tracert 192.168.4.10}).}
+
+\qtext{Q8. Under Plan B, which path does R1 now select, what is the metric of this route in R1's routing table, and why?}
+
+\vspace{0.2em}
+\noindent Path (\texttt{C\_planB\_path}): \blank{path}
+
+\noindent Metric (\texttt{C\_planB\_metric}): \blank{metric}
+
+\vspace{0.3em}
+\noindent Why:
+
+\noindent\textcolor{red!65!black}{[Write the reason here.]}\par
+
+\labnote{Copy the path and the metric into \texttt{answers.txt} under \texttt{C\_planB\_path} and \texttt{C\_planB\_metric}. The reason stays in this report.}
+
+\section{Link failure}
+
+Each pair below is the routing table, then the ping from PC-A to PC-D.
+
+\subsection{OSPF}
+
+\labnote{Start from \texttt{partC\_ospf\_planA.pkt}. Shut down R2 \texttt{GigabitEthernet0/2}. Save \texttt{partD\_ospf\_linkdown.pkt}, and copy the four running configs, before you enter \texttt{no shutdown}. Leave the restored network unsaved.}
+
+\figslot{figures/D-ospf-before-route}{OSPF, before the failure: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/D-ospf-before-ping}{OSPF, before the failure: ping from PC-A to PC-D (\texttt{ping 192.168.4.10}).}
+
+\figslot{figures/D-ospf-down-route}{OSPF, R2-R4 down: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/D-ospf-down-ping}{OSPF, R2-R4 down: ping from PC-A to PC-D (\texttt{ping 192.168.4.10}).}
+
+\vspace{0.3em}
+\noindent\texttt{D\_ospf\_ping\_ok =} \blank{yes or no}
+
+\noindent\texttt{D\_ospf\_path =} \blank{path}
+
+\noindent\texttt{D\_ospf\_metric =} \blank{metric}
+
+\labnote{Same \texttt{answers.txt} rules as in Part A. Take these three values from the link-down state.}
+
+\figslot{figures/D-ospf-restored-route}{OSPF, link restored: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/D-ospf-restored-ping}{OSPF, link restored: ping from PC-A to PC-D (\texttt{ping 192.168.4.10}).}
+
+\qtext{Q10. How does R1's OSPF routing table change after the failure, and after the link is restored?}
+
+\vspace{0.2em}
+\noindent After the failure:
+
+\noindent\textcolor{red!65!black}{[Write what changed.]}\par
+\vspace{0.8em}
+\noindent After the link is restored:
+
+\noindent\textcolor{red!65!black}{[Write what changed.]}\par
+
+\subsection{RIPv2}
+
+\labnote{Start from \texttt{partB\_rip.pkt}. Use Save As for \texttt{partD\_rip\_linkdown.pkt}, so the Part B file stays with the link up. Shut down the same interface, R2 \texttt{GigabitEthernet0/2}. After the shutdown, Fast Forward at least 4 minutes, then take the link-down shots. The first ping after a change may time out. Ping again.}
+
+\figslot{figures/D-rip-before-route}{RIPv2, before the failure: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/D-rip-before-ping}{RIPv2, before the failure: ping from PC-A to PC-D (\texttt{ping 192.168.4.10}).}
+
+\figslot{figures/D-rip-down-route}{RIPv2, R2-R4 down: R1 routing table (\texttt{show ip route}).}
+\figslot{figures/D-rip-down-ping}{RIPv2, R2-R4 down: ping from PC-A to PC-D (\texttt{ping 192.168.4.10}).}
+
+\vspace{0.3em}
+\noindent\texttt{D\_rip\_ping\_ok =} \blank{yes or no}
+
+\noindent\texttt{D\_rip\_hops =} \blank{hop count}
+
+\noindent\texttt{D\_rip\_nexthops =} \blank{next hops, commas, no spaces}
+
+\labnote{Same \texttt{answers.txt} rules as in Part A. Take these three values after the 4 minute wait.}
+
+\prompt{Q12. Compare the behaviour of RIPv2 and OSPF in this experiment.}
+
+\section{Comparison}
+
+Complete the table from your observations in Parts A to D.
+
+\vspace{0.5em}
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.7cm}*{3}{>{\raggedright\arraybackslash}X}@{}}
+\toprule
+Property & Static routing & RIPv2 & OSPF \\
+\midrule
+How are routes obtained?
+  & \blank{answer} & \blank{answer} & \blank{answer} \\
+\addlinespace[1.1em]
+Adapts automatically to a failed link?
+  & \blank{answer} & \blank{answer} & \blank{answer} \\
+\addlinespace[1.1em]
+What determines the preferred path?
+  & \blank{answer} & \blank{answer} & \blank{answer} \\
+\addlinespace[1.1em]
+What must an administrator configure?
+  & \blank{answer} & \blank{answer} & \blank{answer} \\
+\bottomrule
+\end{tabularx}%
+}
+
+\section{Reflection}
+
+Answer each question in at most 150 words.
+
+\qtext{Q13. Two possible routes exist: one has two slow links and another has three fast links. Which route would RIP prefer? Which might OSPF prefer? Explain what each protocol uses to choose a path.}
+
+\noindent 150 words maximum.
+
+\noindent\textcolor{red!65!black}{[Write the answer here.]}\par
+
+\vspace{0.8em}
+\qtext{Q14. What difficulties might arise if an administrator had to configure every route manually in a network with hundreds of routers?}
+
+\noindent 150 words maximum.
+
+\noindent\textcolor{red!65!black}{[Write the answer here.]}\par
+
+\end{document}
