@@ -17,3 +17,59 @@ This makes sense topologically: R1→R2→R4 (2 hops) and R1→R3→R4 (2 hops) 
 
 This also directly feeds Q4’s answer
 You now have a concrete example to describe: R1 never had a static route to 192.168.4.0/24; it learned both paths automatically because R2 and R3 each periodically advertised their own routing tables (including their route to LAN D) to R1 via RIP updates, and R1 added 1 to each hop count and installed both as equally good.
+
+
+PARTC-a
+The route to LAN D:
+O    192.168.4.0/24 [110/3] via 10.0.12.2, 00:09:16, GigabitEthernet0/1
+Path: R1 → R2 → R4 (via 10.0.12.2, which is R2)
+Metric: 3
+Why 3, not 2 (Q6 arithmetic):
+OSPF’s cost accumulates every interface cost along the entire path, including the final link into the destination LAN — not just the router-to-router links:
+Segment	Interface	Cost
+R1 → R2	R1’s GigabitEthernet0/1	1 (you set this)
+R2 → R4	R2’s GigabitEthernet0/2	1 (you set this)
+R4 → LAN D	R4’s GigabitEthernet0/0	1 (default Gigabit cost, untouched)
+Total		3
+That last leg (R4’s LAN-facing interface) uses OSPF’s default cost formula: reference bandwidth (100,000 Kbps) ÷ interface bandwidth. For Gigabit Ethernet (1,000,000 Kbps), that’s 100,000/1,000,000 = 0.1, rounded up to a minimum of 1. You never explicitly set this cost (the assignment only has you set costs on the 5 router-to-router links, not LAN interfaces — see O3: “LAN interfaces keep their default cost”), so it defaults to 1 and still counts toward the total.
+So corrected answers.txt values:
+C_planA_path=R1-R2-R4
+C_planA_metric=3
+Interesting bonus observation from your output
+Look at 10.0.34.0/30 [110/7] via 10.0.12.2 — OSPF is routing to the R3–R4 link subnet through R2, not through R3 directly, because R1→R2 (1) + R2→R3 serial (1) + R3's Gi0/2 (5) = 7, which beats going R1→R3 directly (5) + R3's Gi0/2 (5) = 10. This shows OSPF finding the genuinely cheapest path even when it means an extra hop — good real evidence of cost-based routing for your report if you want extra detail, though not required.
+
+
+partc-b
+O    192.168.4.0/24 [110/11] via 10.0.13.2, 00:12:55, GigabitEthernet0/2
+Next hop: 10.0.13.2 = R3 (not R2 anymore)
+Metric: 11 — matches the calculation exactly (5 + 5 + 1 = 11)
+Path: R1 → R3 → R4
+This confirms OSPF dynamically recalculated and switched from R1-R2-R4 to R1-R3-R4 the moment the R1-R2/R2-R4 links became expensive — solid evidence for Q7/Q8.
+Confirmed values for answers.txt:
+C_planB_path=R1-R3-R4
+C_planB_metric=11
+Also worth noting for your report
+Even 192.168.2.0/24 (R2’s own LAN) is now reached via R3 ([110/7] via 10.0.13.2) instead of directly — because R1→R2 directly costs 10, but R1→R3→R2 (via the serial link) costs 5+1+1(LAN)=7, which is cheaper. Good illustration of how raising one link’s cost can reroute traffic to destinations beyond just the original target.
+Next: run tracert 192.168.4.10 on PC-A to confirm it now shows the R3 path, screenshot everything, collect the 4 config .txt files, and save as partC_ospf_planB.pkt.
+
+
+
+D ospf linkdown
+
+Q9 — With OSPF and the link down: can PC-A still reach PC-D? Which path does R1 use, and what is the metric?
+Yes, PC-A can still reach PC-D after the R2–R4 link fails. R1 reaches LAN D (192.168.4.0/24) via the path R1-R2-R3-R4, with a total OSPF metric of 8 in R1’s routing table ([110/8] via 10.0.12.2). Even though the direct R2–R4 link is down, OSPF recalculates the shortest path and finds that routing through R2’s cheap serial link to R3, and then on to R4, is cheaper (cost 8) than going directly from R1 to R3 (which would cost 11).
+answers.txt:
+D_ospf_ping_ok=yes
+D_ospf_path=R1-R2-R3-R4
+D_ospf_metric=8
+Q10 — How does R1’s OSPF routing table change after the failure, and after the link is restored?
+Before the failure, R1’s route to LAN D was 192.168.4.0/24 [110/3] via 10.0.12.2, following the path R1-R2-R4 (cost 1+1+1=3).
+After the R2–R4 link (R2’s GigabitEthernet0/2) is shut down, OSPF on R2 detects the interface going down and floods a new Link State Advertisement (LSA) announcing that the 10.0.24.0/30 link no longer exists. All routers, including R1, receive this update, remove the old route, and re-run the shortest-path calculation on the updated topology. R1’s table updates to 192.168.4.0/24 [110/8] via 10.0.12.2, now following R1-R2-R3-R4 (cost 1+1+5+1=8), the cheapest surviving path despite the extra hop.
+After the link is restored (no shutdown on R2’s Gi0/2), OSPF detects the interface coming back up, floods an updated LSA, and all routers recompute their shortest paths again. R1’s table reverts automatically to the original route, 192.168.4.0/24 [110/3] via 10.0.12.2, following R1-R2-R4 once more — confirmed by the identical routing table entry seen before the failure — all without any manual reconfiguration.
+
+
+part d rip linkdown
+Q11 — With RIPv2 and the link down: does connectivity between PC-A and PC-D return? What are the hop count and next-hop addresses of R1’s route to LAN D?
+Yes, connectivity returns. After the hold-down period passes, R1’s route to LAN D is 192.168.4.0/24 [120/2] via 10.0.13.2, with a hop count of 2, routed via R3 instead of R2. Unlike OSPF, RIP took noticeably longer to produce a stable result, since the failed route had to pass through a 180-second hold-down period before being fully removed and replaced.
+Q12 — Compare the behaviour of RIPv2 and OSPF in this experiment.
+Both protocols eventually restored connectivity after the link failure, but their behavior differed significantly. OSPF reacted almost immediately, flooding a link-state update and recalculating the shortest path within seconds, arriving at a genuinely optimal alternate route (R1-R2-R3-R4, cost 8) that exploited the cheap serial link. RIP, by contrast, took much longer to stabilize due to its 180-second hold-down timer, and could only fall back to the sole remaining direct path (R1-R3-R4, hop count 2) since RIP has no concept of link cost or speed — it treats every hop as equal regardless of whether it’s a fast Gigabit link or a slow serial one. This illustrates OSPF’s faster convergence and smarter path selection compared to RIP’s simpler, slower, hop-count-only approach.
