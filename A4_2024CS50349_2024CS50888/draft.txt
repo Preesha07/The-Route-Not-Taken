@@ -1,0 +1,19 @@
+PC-A treceroute: 192.168.1.1
+10.0.12.2
+10.0.24.2
+192.168.4.10
+
+Q2: S    192.168.4.0/24 [1/0] via 10.0.12.2
+
+For Q3 / answers.txt, from this output:
+R    192.168.4.0/24 [120/2] via 10.0.12.2, 00:00:05, GigabitEthernet0/1
+                    [120/2] via 10.0.13.2, 00:00:22, GigabitEthernet0/2
+Hop count: 2 (the second number in [120/2] — 120 is just RIP’s fixed administrative distance, not the hop count)
+Next-hops: there are two equal-cost paths here, exactly the case I flagged earlier:
+B_R1_LAND_hops=2
+B_R1_LAND_nexthops=10.0.12.2,10.0.13.2
+This makes sense topologically: R1→R2→R4 (2 hops) and R1→R3→R4 (2 hops) are equally short, so RIP — which only counts hops, not speed — installs both as equal-cost routes.
+
+
+This also directly feeds Q4’s answer
+You now have a concrete example to describe: R1 never had a static route to 192.168.4.0/24; it learned both paths automatically because R2 and R3 each periodically advertised their own routing tables (including their route to LAN D) to R1 via RIP updates, and R1 added 1 to each hop count and installed both as equally good.
