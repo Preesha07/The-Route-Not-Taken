@@ -1,0 +1,354 @@
+% Assignment 4 report template.
+% Compiler: pdfLaTeX.
+% Put screenshots in figures/, using the names printed in the red boxes.
+% Final compile: change \draftreporttrue to \draftreportfalse below.
+% A missing image still prints a red box after that switch.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\newif\ifdraftreport
+\draftreportfalse
+
+\captionsetup{font=small,skip=8pt,hypcap=false}
+\hypersetup{pdftitle={Assignment 4: Make the network find its way}}
+
+\newcommand{\blank}[1]{\textcolor{red!65!black}{[#1]}}
+
+\newcommand{\labnote}[1]{%
+  \ifdraftreport
+    \par\smallskip
+    {\small\sffamily\color{black!65}\noindent #1\par}%
+    \smallskip
+  \fi
+}
+
+\newcommand{\missingitems}{}
+\newif\ifanymissing
+\newcommand{\expectfig}[1]{%
+  \IfFileExists{#1}{}{%
+    \anymissingtrue
+    \gappto\missingitems{\item \texttt{#1}}%
+  }%
+}
+
+% #1 path without extension, #2 caption.
+% If <name>-b.png exists, it is appended for a table that did not fit.
+\newcommand{\figslot}[2]{%
+  \begin{center}
+    \IfFileExists{#1.png}{%
+      \includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{#1.png}%
+    }{%
+      \fcolorbox{red!65!black}{red!6}{%
+        \parbox[c][3.4cm][c]{0.9\linewidth}{\centering
+          Missing screenshot\\[0.55em]
+          \texttt{#1.png}}}%
+    }%
+    \captionof{figure}{#2}
+  \end{center}
+  \IfFileExists{#1-b.png}{%
+    \begin{center}
+      \includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{#1-b.png}%
+      \captionof{figure}{#2, continued.}
+    \end{center}
+  }{}%
+}
+
+% Every screenshot is the full image, fitted to the same box.
+\newcommand{\figimg}[1]{%
+  \includegraphics[width=\linewidth,height=5.8cm,keepaspectratio]{figures/#1.png}%
+}
+% #1 left image, #2 right image, #3 caption.
+\newcommand{\figpair}[3]{%
+  \begin{center}
+    \begin{minipage}{\linewidth}
+      \begin{minipage}[c]{0.49\linewidth}\centering\figimg{#1}\end{minipage}\hfill
+      \begin{minipage}[c]{0.49\linewidth}\centering\figimg{#2}\end{minipage}
+      \captionof{figure}{#3}
+    \end{minipage}
+  \end{center}
+}
+% #1 image, #2 caption.
+\newcommand{\figone}[2]{%
+  \begin{center}
+    \begin{minipage}{\linewidth}
+      \centering
+      \begin{minipage}[c]{0.49\linewidth}\centering\figimg{#1}\end{minipage}
+      \captionof{figure}{#2}
+    \end{minipage}
+  \end{center}
+}
+
+\newcommand{\qtext}[1]{%
+  \par\medskip
+  \noindent #1\par
+  \smallskip
+}
+
+\newcommand{\prompt}[1]{%
+  \qtext{#1}%
+  \noindent\textcolor{red!65!black}{[Write the answer here.]}\par
+}
+
+% #1 question number, #2 question.
+\newcommand{\qh}[2]{%
+  \par\medskip
+  \noindent\textbf{#1. #2}\par
+  \nopagebreak\smallskip\noindent%
+}
+
+\setcounter{secnumdepth}{0}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\expectfig{figures/A-ping-tracert.png}
+\expectfig{figures/A-r1-route.png}
+\expectfig{figures/B-r1-route.png}
+\expectfig{figures/C-planA-route.png}
+\expectfig{figures/C-planA-tracert.png}
+\expectfig{figures/C-planB-route.png}
+\expectfig{figures/C-planB-tracert.png}
+\expectfig{figures/D-ospf-before-route.png}
+\expectfig{figures/D-ospf-before-ping.png}
+\expectfig{figures/D-ospf-down-route.png}
+\expectfig{figures/D-ospf-down-ping.png}
+\expectfig{figures/D-ospf-restored-route.png}
+\expectfig{figures/D-ospf-restored-ping.png}
+\expectfig{figures/D-rip-before-route.png}
+\expectfig{figures/D-rip-before-ping.png}
+\expectfig{figures/D-rip-down-route.png}
+\expectfig{figures/D-rip-down-ping.png}
+
+\begin{center}
+{\LARGE Assignment 4: Make the network find its way\par}
+\vspace{0.9em}
+\end{center}
+
+\noindent Course: COL334
+
+\vspace{0.6em}
+\noindent
+\begin{tabular}{@{}ll@{}}
+Member 1 name & Agrim Bansal \\
+Member 1 entry number & 2024CS50349 \\
+Member 2 name & Preesha \\
+Member 2 entry number & 2024CS50888 \\
+Packet Tracer version & 9.0.1.0858 \\
+\end{tabular}
+
+\section{Part A: Static routing}
+
+We started from \texttt{base.pkt} and added three static routes on each router, one for each LAN that is not directly connected to it. Since R1 and R4 are not neighbours, R1 reaches LAN D through R2 and R4 reaches LAN A through R2. After saving the configuration on each router, we tested from PC-A with \texttt{ping} and \texttt{tracert}. The result is saved as \texttt{partA\_static.pkt}.
+
+\subsection*{Results}
+
+All three pings from PC-A worked with 0\% loss. R1's route to LAN D is \texttt{S 192.168.4.0/24 [1/0] via 10.0.12.2}, where code S means it is a static route.
+
+\qh{Q1}{What does \texttt{tracert 192.168.4.10} print on PC-A?}
+It prints 192.168.1.1, 10.0.12.2, 10.0.24.2 and 192.168.4.10, in that order.
+
+\qh{Q2}{Which next hop does R1 use for LAN D?}
+R1 uses 10.0.12.2, which is R2.
+
+\subsection*{Evidence}
+
+\figpair{A-ping-tracert}{A-r1-route}{Left: pings from PC-A to PC-B, PC-C and PC-D (\texttt{ping 192.168.2.10}, \texttt{ping 192.168.3.10}, \texttt{ping 192.168.4.10}), then the traceroute to PC-D (\texttt{tracert 192.168.4.10}). Right: R1 routing table (\texttt{show ip route}).}
+
+\section{Part B: RIPv2}
+
+We started from a new copy of \texttt{base.pkt}, so there were no static routes. On each router we turned on RIP version 2 with \texttt{no auto-summary} and added \texttt{network} statements for all connected networks. Once the routing tables stopped changing, we checked R1's table. The result is saved as \texttt{partB\_rip.pkt}.
+
+\subsection*{Results}
+
+These are the RIP routes (code R) in R1's table:
+
+\vspace{0.4em}
+\begin{tabular}{@{}lcl@{}}
+\toprule
+Network & Hops & Next hop \\
+\midrule
+10.0.23.0/30 & 1 & 10.0.12.2, 10.0.13.2 \\
+10.0.24.0/30 & 1 & 10.0.12.2 \\
+10.0.34.0/30 & 1 & 10.0.13.2 \\
+192.168.2.0/24 & 1 & 10.0.12.2 \\
+192.168.3.0/24 & 1 & 10.0.13.2 \\
+192.168.4.0/24 & 2 & 10.0.12.2, 10.0.13.2 \\
+\bottomrule
+\end{tabular}
+
+\qh{Q3}{What is the hop count to LAN D, and what are the next hops?}
+The hop count is 2, and the next hops are 10.0.12.2 and 10.0.13.2. R1 keeps both because R1-R2-R4 and R1-R3-R4 are both 2 hops long.
+
+\qh{Q4}{How does R1 learn this route without a static route?}
+R4 is directly connected to LAN D, so it advertises LAN D in its RIP updates. R2 and R3 learn the network from R4 at 1 hop and pass it on to R1 in their own updates, which go out every 30 seconds. R1 then adds 1, giving 2 hops, so it learns the route without anyone typing it by hand.
+
+\subsection*{Evidence}
+
+\figone{B-r1-route}{R1 routing table (\texttt{show ip route}), then the RIP timers and sources (\texttt{show ip protocols}).}
+
+\section{Part C: OSPF and link costs}
+
+We started from a new copy of \texttt{base.pkt} and ran OSPF process 1 in area 0 on each router, giving each connected network its own \texttt{network} statement. We set the Plan A costs with \texttt{ip ospf cost} on both ends of each router-to-router link and saved the result as \texttt{partC\_ospf\_planA.pkt}. For Plan B, we raised the R1-R2 and R2-R4 costs to 10 and saved the result as \texttt{partC\_ospf\_planB.pkt}. For each plan we checked R1's table and ran \texttt{tracert} from PC-A.
+
+Note: we entered \texttt{ip ospf cost 1} on R1 Gi0/1, R2 Gi0/1, R2 Gi0/2 and R4 Gi0/1, but those lines are not in the Plan A configuration files. Their default cost is already 1, and Packet Tracer does not show this command in \texttt{show running-config}.
+
+\subsection*{Results}
+
+\qh{Q5}{Under Plan A, which path does R1 select, and what is the metric?}
+R1 selects R1-R2-R4, and the metric is 3.
+
+\qh{Q6}{How is this metric obtained?}
+OSPF adds the cost of each outgoing interface on the path, including R4's LAN interface.
+
+\vspace{0.3em}
+\begin{tabular}{@{}clcc@{}}
+\toprule
+Hop & Link & Cost & Running sum \\
+\midrule
+1 & R1 to R2 (R1 Gi0/1) & 1 & 1 \\
+2 & R2 to R4 (R2 Gi0/2) & 1 & 2 \\
+3 & R4 to LAN D (R4 Gi0/0, default cost) & 1 & 3 \\
+\bottomrule
+\end{tabular}
+
+\qh{Q7}{Why is this path preferred over R1-R3-R4?}
+OSPF picks the path with the lowest total cost. R1-R2-R4 costs 3, while R1-R3-R4 costs $5 + 5 + 1 = 11$. Both paths use two router links, so only the costs make the difference.
+
+\qh{Q8}{Under Plan B, which path does R1 select, what is the metric, and why?}
+R1 selects R1-R3-R4 with a metric of 11, because it is now the cheapest path to LAN D:
+
+\vspace{0.3em}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Path & Costs & Total \\
+\midrule
+R1-R3-R4 & $5 + 5 + 1$ & 11 \\
+R1-R3-R2-R4 & $5 + 1 + 10 + 1$ & 17 \\
+R1-R2-R3-R4 & $10 + 1 + 5 + 1$ & 17 \\
+R1-R2-R4 & $10 + 10 + 1$ & 21 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+The traceroute confirms this, as it now goes through 10.0.13.2 and 10.0.34.2.
+
+\subsection*{Evidence}
+
+\figpair{C-planA-route}{C-planA-tracert}{Plan A. Left: R1 routing table (\texttt{show ip route}). Right: traceroute from PC-A to PC-D (\texttt{tracert 192.168.4.10}).}
+\figpair{C-planB-route}{C-planB-tracert}{Plan B. Left: R1 routing table (\texttt{show ip route}). Right: traceroute from PC-A to PC-D (\texttt{tracert 192.168.4.10}).}
+
+\section{Part D: Link failure}
+
+\textbf{OSPF.} We started from \texttt{partC\_ospf\_planA.pkt} and checked R1's table and the ping from PC-A to PC-D. We then shut down R2 GigabitEthernet0/2, which takes down the R2-R4 link, checked again and saved the result as \texttt{partD\_ospf\_linkdown.pkt}. Finally we ran \texttt{no shutdown} and checked a third time, without saving this restored state.
+
+\textbf{RIPv2.} We started from \texttt{partB\_rip.pkt}, made the same checks and shut down the same interface. We used Fast Forward Time to move past the hold-down time, then checked again and saved the result as \texttt{partD\_rip\_linkdown.pkt}.
+
+\subsection*{Results}
+
+\qh{Q9}{With OSPF and the link down, can PC-A reach PC-D? Which path does R1 use, and what is the metric?}
+Yes, PC-A can reach PC-D. R1 uses R1-R2-R3-R4, and the metric is $1 + 1 + 5 + 1 = 8$.
+
+\qh{Q10}{How does R1's OSPF table change?}
+After the failure:
+\begin{itemize}
+\item The route to LAN D changes from \texttt{[110/3]} to \texttt{[110/8]}.
+\item The next hop stays 10.0.12.2, but R2 now sends the traffic over the serial link to R3, which sends it on to R4.
+\item The route to 10.0.24.0/30 disappears, while the other routes keep their metrics.
+\item The ping TTL falls from 125 to 124, because the path has one more router.
+\end{itemize}
+After the link is restored:
+\begin{itemize}
+\item 10.0.24.0/30 comes back as \texttt{[110/2]}.
+\item The route to LAN D goes back to \texttt{[110/3]}, so R1-R2-R4 is used again.
+\item The ping TTL goes back to 125, and all we had to run was \texttt{no shutdown}.
+\end{itemize}
+
+\qh{Q11}{With RIPv2 and the link down, does connectivity return? What are the hop count and next hops?}
+Yes, connectivity returns. The hop count is 2 and the only next hop is 10.0.13.2, so the path is R1-R3-R4.
+
+\qh{Q12}{Compare RIPv2 and OSPF in this experiment.}
+
+\vspace{0.2em}
+\begin{tabular}{@{}lll@{}}
+\toprule
+With the link down & OSPF & RIPv2 \\
+\midrule
+PC-A reaches PC-D & Yes & Yes \\
+Path to LAN D & R1-R2-R3-R4 & R1-R3-R4 \\
+Metric & Cost 8 & 2 hops \\
+Ping TTL & 124 & 125 \\
+Ping time & 14--23 ms & Under 1 ms \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+Both protocols restored connectivity on their own, but they chose different paths. OSPF chose the lowest total cost, which goes over the serial link with cost 1, while RIP chose the fewest hops. R1-R2-R3-R4 was still available to RIP, but it has 3 hops.
+
+OSPF's path was slower because it crosses the 128 kbit/s serial link, which shows that OSPF follows the costs we set and not the real speed.
+
+They also recover differently. OSPF routers flood the change and recalculate, and the route age in R1's table suggests this took only a few seconds. RIP depends on periodic updates and timers, such as the 180-second hold-down shown by \texttt{show ip protocols}, so we moved simulated time past it before recording results.
+
+\subsection*{Evidence}
+
+Each figure shows R1's routing table on the left and the ping from PC-A to PC-D on the right.
+
+\figpair{D-ospf-before-route}{D-ospf-before-ping}{OSPF, before the failure. Left: \texttt{show ip route}. Right: \texttt{ping 192.168.4.10}.}
+\figpair{D-ospf-down-route}{D-ospf-down-ping}{OSPF, R2-R4 down. Left: \texttt{show ip route}. Right: \texttt{ping 192.168.4.10}.}
+\figpair{D-ospf-restored-route}{D-ospf-restored-ping}{OSPF, link restored. Left: \texttt{show ip route}. Right: \texttt{ping 192.168.4.10}.}
+\figpair{D-rip-before-route}{D-rip-before-ping}{RIPv2, before the failure. Left: \texttt{show ip route}. Right: \texttt{ping 192.168.4.10}.}
+\figpair{D-rip-down-route}{D-rip-down-ping}{RIPv2, R2-R4 down. Left: \texttt{show ip route}. Right: \texttt{ping 192.168.4.10}.}
+
+\needspace{0.4\textheight}
+\section{Part E: Comparison}
+
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.7cm}*{3}{>{\raggedright\arraybackslash}X}@{}}
+\toprule
+Property & Static routing & RIPv2 & OSPF \\
+\midrule
+How are routes obtained?
+  & Typed by hand with \texttt{ip route} on each router.
+  & Learned from neighbours' updates, sent every 30 seconds.
+  & Routers share link information, and each one works out the best paths. \\
+\addlinespace[1.1em]
+Adapts automatically to a failed link?
+  & No. Routes stay the same until someone changes them.
+  & Yes. In Part D, R1 kept only next hop 10.0.13.2. RIP relies on timers.
+  & Yes. In Part D, R1 moved to R1-R2-R3-R4, then back to R1-R2-R4 after the repair. \\
+\addlinespace[1.1em]
+What determines the preferred path?
+  & The next hop the administrator chose.
+  & The fewest hops. Equal routes are all kept.
+  & The lowest total interface cost. \\
+\addlinespace[1.1em]
+What must an administrator configure?
+  & Every route on every router. Here, three per router.
+  & RIP version 2, \texttt{no auto-summary} and \texttt{network} statements on each router.
+  & An OSPF process, \texttt{network} statements with wildcard masks and area, and \texttt{ip ospf cost} where needed. \\
+\bottomrule
+\end{tabularx}%
+}
+
+\section{Part F: Reflection}
+
+\qh{Q13}{Two slow links or three fast links: which would RIP and OSPF prefer?}
+RIP would prefer the two slow links, because it only counts hops and ignores link speed. OSPF might prefer the three fast links, because it adds up interface costs and a faster interface has a lower cost by default, so three fast links can cost less than two slow ones. An administrator can also set the costs by hand, as we did in Part C, and then those costs decide the path instead of the speed. Part D showed this difference: after the same failure, RIP took the path with the fewest hops, while OSPF took a longer path because its total cost was lower.
+
+\qh{Q14}{What difficulties arise if every route is configured manually on hundreds of routers?}
+Each router needs a route to every network, so the work grows very fast, and adding one network means changing many routers. Mistakes are also likely, since one wrong mask or next hop can drop traffic or create a routing loop, and finding it among hundreds of routers is slow. Keeping all routers consistent is hard too. Static routes also do not react to failures, so traffic keeps going to a dead link until someone fixes the routes by hand. Every change to the network needs careful updates, which takes time and can cause downtime.
+
+\end{document}
